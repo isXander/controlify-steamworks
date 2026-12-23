@@ -1,10 +1,8 @@
 package dev.isxander.steam.ffm;
 
 import dev.isxander.steam.SteamApi;
+import dev.isxander.steam.internal.SteamNatives;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -13,9 +11,6 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 
 public class SteamApiFfm implements SteamApi {
@@ -39,7 +34,7 @@ public class SteamApiFfm implements SteamApi {
 
     /// Steam natives, loaded on first use so environment variables can be set beforehand.
     private static final class Natives {
-        private static final SymbolLookup LOOKUP = SymbolLookup.libraryLookup(extractNativeLibrary(), Arena.global());
+        private static final SymbolLookup LOOKUP = SymbolLookup.libraryLookup(SteamNatives.extractLibrary(), Arena.global());
 
         /// `ESteamAPIInitResult SteamAPI_InitFlat(SteamErrMsg *pOutErrMsg);`
         private static final MethodHandle STEAMAPI_INIT_FLAT = LINKER.downcallHandle(
@@ -108,41 +103,5 @@ public class SteamApiFfm implements SteamApi {
         } catch (Throwable t) {
             throw new RuntimeException("Failed to invoke SteamAPI_IsSteamRunning", t);
         }
-    }
-
-    private static Path extractNativeLibrary() {
-        String resource = nativeLibraryResource();
-        String fileName = resource.substring(resource.lastIndexOf('/') + 1);
-
-        try (InputStream in = SteamApiFfm.class.getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalStateException("Native library not found on classpath: " + resource);
-            }
-            Path dir = Files.createTempDirectory("controlify-steam");
-            Path lib = dir.resolve(fileName);
-            Files.copy(in, lib, StandardCopyOption.REPLACE_EXISTING);
-            lib.toFile().deleteOnExit();
-            dir.toFile().deleteOnExit();
-            return lib;
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed to extract native library " + resource, e);
-        }
-    }
-
-    private static String nativeLibraryResource() {
-        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        String arch = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
-        boolean x64 = arch.equals("amd64") || arch.equals("x86_64");
-        boolean arm64 = arch.equals("aarch64") || arch.equals("arm64");
-
-        if (os.contains("win")) {
-            if (x64) return "/win64/steam_api64.dll";
-        } else if (os.contains("mac") || os.contains("darwin")) {
-            return "/osx/libsteam_api.dylib"; // universal binary
-        } else if (os.contains("linux")) {
-            if (x64) return "/linux64/libsteam_api.so";
-            if (arm64) return "/linuxarm64/libsteam_api.so";
-        }
-        throw new UnsupportedOperationException("Unsupported platform for Steam API: " + os + " / " + arch);
     }
 }

@@ -42,7 +42,7 @@ jobs:
       - name: Build libraries
         run: >-
           ./gradlew
-          build
+          assemble
           --stacktrace
 
       - name: Upload library artifacts
@@ -51,12 +51,16 @@ jobs:
           if-no-files-found: error
           path: |
             build/libs/*.jar
+            api/build/libs/*.jar
+            jna/build/libs/*.jar
 
       - name: Publish libraries
         if: github.event_name != 'pull_request'
         run: >-
           ./gradlew
+          :controlify-steamworks-api:publishApiPublicationToXanderMavenRepository
           :publishFfmPublicationToXanderMavenRepository
+          :controlify-steamworks-jna:publishJnaPublicationToXanderMavenRepository
           --stacktrace
         env:
           ORG_GRADLE_PROJECT_XanderMavenUsername: ${{ secrets.XANDER_MAVEN_USER }}
