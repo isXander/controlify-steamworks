@@ -49,18 +49,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
-          path: |
-            build/libs/*.jar
-            api/build/libs/*.jar
-            jna/build/libs/*.jar
+          path: controlify-steamworks-*/build/libs/*.jar
 
       - name: Publish libraries
         if: github.event_name != 'pull_request'
         run: >-
           ./gradlew
-          :controlify-steamworks-api:publishApiPublicationToXanderMavenRepository
-          :publishFfmPublicationToXanderMavenRepository
-          :controlify-steamworks-jna:publishJnaPublicationToXanderMavenRepository
+          publish
           --stacktrace
         env:
           ORG_GRADLE_PROJECT_XanderMavenUsername: ${{ secrets.XANDER_MAVEN_USER }}
